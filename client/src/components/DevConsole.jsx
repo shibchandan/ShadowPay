@@ -1,61 +1,87 @@
 import React from 'react';
+import { TrashIcon } from './Icons.jsx';
 
-export default function DevConsole({ outcomeLogs, terminalFilter, setTerminalFilter, setOutcomeLogs }) {
-  // Filter logs based on category tab
-  const filteredLogs = outcomeLogs.filter(log => {
+const FILTERS = [
+  { id: 'ALL', label: 'All' },
+  { id: 'ROUTING', label: 'Routing' },
+  { id: 'SETTLED', label: 'Settled' },
+  { id: 'WARNING', label: 'Warning' },
+  { id: 'ERROR', label: 'Errors' },
+];
+
+const LEVEL_LABELS = {
+  system: 'SYS',
+  routing: 'ROUTE',
+  settled: 'OK',
+  warning: 'WARN',
+  error: 'ERR',
+};
+
+export default function DevConsole({
+  outcomeLogs,
+  terminalFilter,
+  setTerminalFilter,
+  setOutcomeLogs,
+}) {
+  const filteredLogs = outcomeLogs.filter((log) => {
     if (terminalFilter === 'ALL') return true;
     return log.type.toUpperCase() === terminalFilter;
   });
 
   return (
     <div className="page-container">
-      <div className="page-header-block">
-        <h2 className="page-title">Developer Console</h2>
+      <header className="page-header">
+        <h1 className="page-title">Dev console</h1>
         <p className="page-description">
-          Monitor the live routing console streams and debug system/cryptographic checks as packets travel through the simulated nodes.
+          Live simulation events and gateway logs.
         </p>
-      </div>
+      </header>
 
-      <section className="terminal-card">
-        <div className="terminal-title-bar">
-          <div className="terminal-window-buttons">
-            <span className="terminal-btn-dot red"></span>
-            <span className="terminal-btn-dot yellow"></span>
-            <span className="terminal-btn-dot green"></span>
-          </div>
-          <div className="terminal-title">
-            <span className="pulse-indicator"></span>
-            Mesh Routing Console
-          </div>
-        </div>
-
-        <div className="terminal-filters-row">
-          <div className="terminal-filter-tabs">
-            {['ALL', 'ROUTING', 'SETTLED', 'WARNING', 'ERRORS'].map(f => (
+      <section className="card card-flush">
+        <div className="console-toolbar">
+          <div className="console-tabs" role="tablist" aria-label="Filter log level">
+            {FILTERS.map((f) => (
               <button
-                key={f}
-                className={`terminal-tab-btn ${terminalFilter === (f === 'ERRORS' ? 'ERROR' : f) ? 'active' : ''}`}
-                onClick={() => setTerminalFilter(f === 'ERRORS' ? 'ERROR' : f)}
+                key={f.id}
+                type="button"
+                role="tab"
+                aria-selected={terminalFilter === f.id}
+                className={`console-tab ${terminalFilter === f.id ? 'active' : ''}`}
+                onClick={() => setTerminalFilter(f.id)}
               >
-                {f}
+                {f.label}
               </button>
             ))}
           </div>
-          <button className="terminal-clear-btn" onClick={() => setOutcomeLogs([])}>
-            🗑️ Clear Console
-          </button>
+
+          <div className="console-actions">
+            <span className="card-meta tabular">
+              {filteredLogs.length} {filteredLogs.length === 1 ? 'event' : 'events'}
+            </span>
+            <button
+              type="button"
+              className="console-clear"
+              onClick={() => setOutcomeLogs([])}
+            >
+              <TrashIcon />
+              Clear
+            </button>
+          </div>
         </div>
 
-        <div className="terminal-body">
+        <div className="console-body" role="log" aria-live="polite">
           {filteredLogs.length === 0 ? (
-            <div style={{ color: 'var(--text-muted)', fontStyle: 'italic' }}>
-              Terminal empty. No routing events match filters.
+            <div className="empty-state">
+              No routing events match the current filter
             </div>
           ) : (
-            filteredLogs.map(log => (
-              <div className={`terminal-line terminal-msg-${log.type}`} key={log.id}>
-                <span className="terminal-timestamp">[{log.time}]</span>
-                <span>{log.text}</span>
+            filteredLogs.map((log) => (
+              <div className="console-line" key={log.id}>
+                <span className="console-time">{log.time}</span>
+                <span className={`console-level ${log.type}`}>
+                  {LEVEL_LABELS[log.type] || 'SYS'}
+                </span>
+                <span className="console-text">{log.text}</span>
               </div>
             ))
           )}

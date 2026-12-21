@@ -85,8 +85,10 @@ async function bootstrap() {
     process.exit(1);
   }
 
-  // 3. Seed Accounts
-  await seedAccounts();
+  // 3. Seed Accounts (skip when using mock in-memory DB)
+  if (!isMockDb) {
+    await seedAccounts();
+  }
 
   // 4. Start listening (HTTPS + mTLS)
   const port = process.env.PORT || 8080;
@@ -307,6 +309,9 @@ app.post('/api/wallet/lock', async (req, res) => {
   if (!senderVpa || isNaN(numericAmount) || numericAmount <= 0) {
     return res.status(400).json({ error: 'Invalid VPA or lock amount.' });
   }
+  if (senderVpa === 'merchant@shadowpay') {
+    return res.status(400).json({ error: 'Merchant account cannot lock pre-funded balances.' });
+  }
 
   const lockPayload = {
     ownerVpa: senderVpa,
@@ -363,8 +368,18 @@ app.post('/api/wallet/lock', async (req, res) => {
 // Simulate Sender Phone (Compose and Inject Payment)
 app.post('/api/demo/send', async (req, res) => {
   const { senderVpa, receiverVpa, amount, pin, isPrefunded, offlineWalletToken } = req.body;
-  if (!senderVpa || !receiverVpa || !amount) {
+  const numericAmount = parseFloat(amount);
+  if (!senderVpa || !receiverVpa || amount === undefined || amount === null || amount === '') {
     return res.status(400).json({ error: 'Missing payment fields.' });
+  }
+  if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
+    return res.status(400).json({ error: 'Amount must be greater than zero.' });
+  }
+  if (senderVpa === receiverVpa) {
+    return res.status(400).json({ error: 'Sender and receiver must be different accounts.' });
+  }
+  if (senderVpa === 'merchant@shadowpay') {
+    return res.status(400).json({ error: 'Merchant account cannot send offline payments.' });
   }
 
   try {
@@ -612,7 +627,23 @@ async function processIngestion(packet, bridgeNodeId, hopCount) {
 
     // 6. Settle Transaction
     const tx = await settleTransaction(instruction, packetHash, bridgeNodeId, hopCount, auditedPath);
-    return { outcome: 'SETTLED', packetHash, transactionId: tx._id };
+    if (tx.status !== 'SETTLED') {
+      return {
+        outcome: 'REJECTED',
+        packetHash,
+        transactionId: tx._id,
+        reason: 'insufficient_balance',
+        senderVpa: instruction.senderVpa,
+        isPrefunded: !!instruction.isPrefunded
+      };
+    }
+    return {
+      outcome: 'SETTLED',
+      packetHash,
+      transactionId: tx._id,
+      senderVpa: instruction.senderVpa,
+      isPrefunded: !!instruction.isPrefunded
+    };
 
   } catch (err) {
     console.error('Ingestion pipeline error:', err);
@@ -642,6 +673,9 @@ async function claimIdempotency(packetHash) {
 async function settleTransaction(instruction, packetHash, bridgeNodeId, hopCount, auditedPath = []) {
   const { senderVpa, receiverVpa, amount, signedAt, isPrefunded } = instruction;
   const numericAmount = parseFloat(amount);
+  if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
+    throw new Error('Invalid transaction amount');
+  }
 
   if (isMockDb) {
     const sender = mockDb.accounts[senderVpa];

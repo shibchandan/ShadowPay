@@ -1,69 +1,95 @@
 import React from 'react';
-import { LogoIcon, NetworkIcon, SendIcon, HistoryIcon } from './Icons.jsx';
+import {
+  LogoIcon,
+  GridIcon,
+  NetworkIcon,
+  SendIcon,
+  HistoryIcon,
+  TerminalIcon,
+  PanelLeftCloseIcon,
+  PanelLeftOpenIcon,
+} from './Icons.jsx';
 
-export default function Sidebar({ activeTab, setActiveTab, totalPacketsInMesh }) {
+const NAV_ITEMS = [
+  { id: 'overview', label: 'Overview', Icon: GridIcon },
+  { id: 'mesh', label: 'Mesh simulator', Icon: NetworkIcon },
+  { id: 'wallet', label: 'Wallet & pay', Icon: SendIcon },
+  { id: 'ledger', label: 'Audit ledger', Icon: HistoryIcon },
+  { id: 'console', label: 'Dev console', Icon: TerminalIcon },
+];
+
+export default function Sidebar({
+  activeTab,
+  setActiveTab,
+  totalPacketsInMesh,
+  sidebarOpen,
+  setSidebarOpen,
+  apiOnline,
+}) {
+  const statusText =
+    apiOnline === true ? 'Online' : apiOnline === false ? 'Offline' : 'Connecting';
+  const statusDotClass =
+    apiOnline === true ? 'positive' : apiOnline === false ? 'negative' : '';
+
   return (
-    <aside className="sidebar">
-      <div className="sidebar-brand">
-        <LogoIcon />
-        <h2 className="brand-title">ShadowPay</h2>
-      </div>
-      
-      <nav className="sidebar-menu">
-        <button className={`nav-item ${activeTab === 'overview' ? 'active' : ''}`} onClick={() => setActiveTab('overview')}>
-          <svg className="nav-item-icon" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" width="20" height="20">
-            <rect x="3" y="3" width="7" height="7" />
-            <rect x="14" y="3" width="7" height="7" />
-            <rect x="14" y="14" width="7" height="7" />
-            <rect x="3" y="14" width="7" height="7" />
-          </svg>
-          Overview
-        </button>
-        
-        <button className={`nav-item ${activeTab === 'mesh' ? 'active' : ''}`} onClick={() => setActiveTab('mesh')}>
-          <NetworkIcon />
-          Mesh Simulator
-        </button>
-        
-        <button className={`nav-item ${activeTab === 'wallet' ? 'active' : ''}`} onClick={() => setActiveTab('wallet')}>
-          <SendIcon />
-          Wallet & Pay
-        </button>
-        
-        <button className={`nav-item ${activeTab === 'ledger' ? 'active' : ''}`} onClick={() => setActiveTab('ledger')}>
-          <HistoryIcon />
-          Audit Ledger
-        </button>
-        
-        <button className={`nav-item ${activeTab === 'console' ? 'active' : ''}`} onClick={() => setActiveTab('console')}>
-          <svg className="nav-item-icon" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" width="20" height="20">
-            <polyline points="4 17 10 11 4 5" />
-            <line x1="12" y1="19" x2="20" y2="19" />
-          </svg>
-          Dev Console
-        </button>
+    <aside className={`sidebar ${sidebarOpen ? '' : 'collapsed'}`}>
+      <div className="sidebar-top">
+        <div className="sidebar-brand">
+          <LogoIcon />
+          <span className="brand-title">ShadowPay</span>
+        </div>
 
-        <button className={`nav-item ${activeTab === 'threats' ? 'active' : ''}`} onClick={() => setActiveTab('threats')}>
-          <svg className="nav-item-icon" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" width="20" height="20">
-            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-          </svg>
-          Threat Model
+        <button
+          type="button"
+          className="sidebar-toggle"
+          onClick={() => setSidebarOpen((open) => !open)}
+          aria-expanded={sidebarOpen}
+          aria-label={sidebarOpen ? 'Close sidebar' : 'Open sidebar'}
+          title={sidebarOpen ? 'Close sidebar' : 'Open sidebar'}
+        >
+          {sidebarOpen ? <PanelLeftCloseIcon /> : <PanelLeftOpenIcon />}
         </button>
+      </div>
+
+      <nav className="sidebar-menu" aria-label="Primary navigation">
+        {NAV_ITEMS.map(({ id, label, Icon }) => (
+          <button
+            key={id}
+            type="button"
+            className={`nav-item ${activeTab === id ? 'active' : ''}`}
+            onClick={() => setActiveTab(id)}
+            aria-current={activeTab === id ? 'page' : undefined}
+            aria-label={sidebarOpen ? undefined : label}
+            title={sidebarOpen ? undefined : label}
+          >
+            <Icon />
+            {sidebarOpen && <span>{label}</span>}
+          </button>
+        ))}
       </nav>
-      
+
       <div className="sidebar-footer">
-        <div className="status-badge-container">
-          <span className="badge-pill status-active">
-            <span className="pulse-dot"></span>
-            Live Grid
+        <div
+          className="rail-meta-row"
+          title={sidebarOpen ? undefined : `Mesh grid: ${statusText}`}
+        >
+          <span className="rail-meta-label">
+            <span className={`status-dot ${statusDotClass}`} aria-hidden="true" />
+            {sidebarOpen && 'Mesh grid'}
           </span>
-          <span className="badge-pill">
-            📦 {totalPacketsInMesh} Queue Packets
+          {sidebarOpen && <span className="rail-meta-value">{statusText}</span>}
+        </div>
+        <div
+          className="rail-meta-row"
+          title={sidebarOpen ? undefined : `Queued packets: ${totalPacketsInMesh}`}
+        >
+          <span className="rail-meta-label">
+            <span className="status-dot accent" aria-hidden="true" />
+            {sidebarOpen && 'Queued packets'}
           </span>
-          <span className="badge-pill mtls-active" title="Mutual TLS Gateway Ingestion Enforced">
-            <span className="mtls-shield-dot"></span>
-            🛡️ mTLS Secure
-          </span>
+          {sidebarOpen && (
+            <span className="rail-meta-value">{totalPacketsInMesh}</span>
+          )}
         </div>
       </div>
     </aside>

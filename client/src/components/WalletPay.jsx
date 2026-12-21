@@ -4,6 +4,7 @@ import { LockIcon, SendIcon } from './Icons.jsx';
 export default function WalletPay({
   accounts,
   loading,
+  apiOnline,
   walletTokens,
   lockAmount,
   setLockAmount,
@@ -18,107 +19,168 @@ export default function WalletPay({
   setIsPrefunded,
   pin,
   setPin,
-  handleInject
+  handleInject,
 }) {
+  const hasLockedBalance = Boolean(walletTokens[senderVpa]);
+  const senderAccounts = accounts.filter((acc) => acc._id !== 'merchant@shadowpay');
+  const numericAmount = Number.parseFloat(amount);
+  const invalidPayment =
+    !Number.isFinite(numericAmount) || numericAmount <= 0 || senderVpa === receiverVpa;
+  const unavailable = loading || apiOnline === false || accounts.length === 0;
+
   return (
     <div className="page-container">
-      <div className="page-header-block">
-        <h2 className="page-title">Wallet & Payment Hub</h2>
+      <header className="page-header">
+        <h1 className="page-title">Wallet &amp; pay</h1>
         <p className="page-description">
-          Settle pre-funded locks while connected to the internet, and compose cryptographically signed transaction payloads offline.
+          Reserve funds while online and send payments into the offline mesh.
         </p>
-      </div>
+      </header>
 
       <div className="two-column-layout">
-        {/* Pre-funding locked balance creator */}
-        <section className="glass-card">
-          <div className="card-header-bar">
-            <h3 className="card-title">
-              <LockIcon />
-              Lock Prefunded Balances (Online)
-            </h3>
-          </div>
-          <div className="form-group">
-            <label className="form-label">Amount to Lock (INR)</label>
-            <div style={{ display: 'flex', gap: '0.5rem' }}>
-              <input
-                className="form-input"
-                type="number"
-                step="50"
-                value={lockAmount}
-                onChange={(e) => setLockAmount(e.target.value)}
-                disabled={loading}
-                style={{ flexGrow: 1 }}
-              />
-              <button
-                className="btn btn-secondary"
-                onClick={handleLockFunds}
-                disabled={loading || senderVpa === 'merchant@shadowpay'}
-                style={{ whiteSpace: 'nowrap' }}
-              >
-                🔒 Lock Pool
-              </button>
-            </div>
-            <small style={{ color: 'var(--text-muted)', display: 'block', marginTop: '0.5rem', lineHeight: '1.4' }}>
-              Locks funds on the bank core database, issuing a server-signed RSA cryptographic token. This allows offline double-spend-proof execution.
-            </small>
-          </div>
-        </section>
-
-        {/* Compose offline pay instruction form */}
-        <section className="glass-card">
-          <div className="card-header-bar">
-            <h3 className="card-title">
+        <section className="card">
+          <div className="card-header">
+            <div className="card-title-group">
               <SendIcon />
-              Compose Offline UPI Payload
-            </h3>
+              <h2 className="card-title">Send offline payment</h2>
+            </div>
+            <span className="card-meta">Queue: phone-alice</span>
           </div>
-          <form onSubmit={handleInject}>
-            <div className="form-group">
-              <label className="form-label">Sender VPA (Offline device)</label>
-              <select className="form-input" value={senderVpa} onChange={(e) => setSenderVpa(e.target.value)}>
-                {accounts.map(acc => (
-                  <option key={acc._id} value={acc._id}>{acc.name} ({acc._id})</option>
-                ))}
-              </select>
-            </div>
 
+          <form className="form-stack" onSubmit={handleInject}>
             <div className="form-group">
-              <label className="form-label">Receiver (VPA)</label>
-              <select className="form-input" value={receiverVpa} onChange={(e) => setReceiverVpa(e.target.value)}>
-                {accounts.map(acc => (
-                  <option key={acc._id} value={acc._id}>{acc.name} ({acc._id})</option>
-                ))}
-              </select>
-            </div>
-
-            <div className="form-group">
-              <label className="form-label">Amount (INR)</label>
-              <input className="form-input" type="number" step="10" value={amount} onChange={(e) => setAmount(e.target.value)} required />
-            </div>
-
-            <div className="form-group" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', margin: '1rem 0' }}>
-              <input
-                type="checkbox"
-                id="prefunded-toggle"
-                checked={isPrefunded}
-                onChange={(e) => setIsPrefunded(e.target.checked)}
-                style={{ width: '18px', height: '18px', cursor: 'pointer' }}
-              />
-              <label htmlFor="prefunded-toggle" className="form-label" style={{ margin: 0, cursor: 'pointer' }}>
-                Pay from Pre-funded Wallet {walletTokens[senderVpa] ? '🔑 (Active Token)' : '⚠️ (No active token)'}
+              <label htmlFor="sender-vpa" className="form-label">
+                From
               </label>
+              <select
+                id="sender-vpa"
+                className="form-input"
+                value={senderVpa}
+                onChange={(e) => setSenderVpa(e.target.value)}
+              >
+                {senderAccounts.map((acc) => (
+                  <option key={acc._id} value={acc._id}>
+                    {acc.name} ({acc._id})
+                  </option>
+                ))}
+              </select>
             </div>
 
             <div className="form-group">
-              <label className="form-label">UPI PIN</label>
-              <input className="form-input" type="password" value={pin} onChange={(e) => setPin(e.target.value)} placeholder="1234" maxLength="4" />
+              <label htmlFor="receiver-vpa" className="form-label">
+                To
+              </label>
+              <select
+                id="receiver-vpa"
+                className="form-input"
+                value={receiverVpa}
+                onChange={(e) => setReceiverVpa(e.target.value)}
+              >
+                {accounts.map((acc) => (
+                  <option key={acc._id} value={acc._id}>
+                    {acc.name} ({acc._id})
+                  </option>
+                ))}
+              </select>
             </div>
 
-            <button className="btn btn-primary" style={{ width: '100%' }} type="submit" disabled={loading}>
-              📤 Sign & Inject into Phone-Alice Queue
+            <div className="form-group">
+              <label htmlFor="payment-amount" className="form-label">
+                Amount (INR)
+              </label>
+              <input
+                id="payment-amount"
+                className="form-input mono tabular"
+                type="number"
+                min="0.01"
+                step="10"
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+                required
+              />
+            </div>
+
+            <div className="form-checkbox-row">
+              <label htmlFor="prefunded-toggle" className="checkbox-label">
+                <input
+                  type="checkbox"
+                  id="prefunded-toggle"
+                  checked={isPrefunded}
+                  onChange={(e) => setIsPrefunded(e.target.checked)}
+                />
+                <span>Use pre-funded balance</span>
+              </label>
+              <span className={`token-state ${hasLockedBalance ? 'active' : 'missing'}`}>
+                {hasLockedBalance ? 'Ready' : 'Not locked'}
+              </span>
+            </div>
+
+            <div className="form-group">
+              <label htmlFor="upi-pin" className="form-label">
+                UPI PIN
+              </label>
+              <input
+                id="upi-pin"
+                className="form-input mono tabular"
+                type="password"
+                value={pin}
+                onChange={(e) => setPin(e.target.value)}
+                placeholder="Enter PIN"
+                maxLength="4"
+              />
+            </div>
+
+            <button
+              className="btn btn-primary btn-full"
+              type="submit"
+              disabled={unavailable || invalidPayment}
+            >
+              <SendIcon />
+              Queue payment
             </button>
           </form>
+        </section>
+
+        <section className="card">
+          <div className="card-header">
+            <div className="card-title-group">
+              <LockIcon />
+              <h2 className="card-title">Lock balance</h2>
+            </div>
+            <span className="card-meta">Online step</span>
+          </div>
+
+          <div className="form-stack">
+            <div className="form-group">
+              <label htmlFor="lock-amount" className="form-label">
+                Amount to lock (INR)
+              </label>
+              <div className="form-inline">
+                <input
+                  id="lock-amount"
+                  className="form-input mono tabular"
+                  type="number"
+                  min="1"
+                  step="50"
+                  value={lockAmount}
+                  onChange={(e) => setLockAmount(e.target.value)}
+                  disabled={loading}
+                />
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={handleLockFunds}
+                  disabled={unavailable || senderVpa === 'merchant@shadowpay'}
+                >
+                  <LockIcon />
+                  Lock
+                </button>
+              </div>
+              <p className="form-hint">
+                Reserves funds from the account balance for offline payments.
+              </p>
+            </div>
+          </div>
         </section>
       </div>
     </div>
